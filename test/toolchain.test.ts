@@ -5,6 +5,13 @@ import { describe, expect, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 
+async function miseNodeVersion(): Promise<string> {
+  const config = await readFile(".mise.toml", "utf8");
+  const match = config.match(/^node = "(26\.\d+\.\d+)"$/m);
+  if (!match) throw new Error("Expected an exact Node 26 version in mise");
+  return match[1];
+}
+
 async function packagePnpmVersion(): Promise<string> {
   const manifest = JSON.parse(await readFile("package.json", "utf8"));
   expect(manifest.packageManager).toMatch(/^pnpm@12\.\d+\.\d+$/);
@@ -15,7 +22,7 @@ describe("mise toolchain activation", () => {
   it("pins Node 26 and the package-declared pnpm version in mise", async () => {
     const config = await readFile(".mise.toml", "utf8");
 
-    expect(config).toMatch(/^node = "26"$/m);
+    await miseNodeVersion();
     expect(config).toContain(`pnpm = "${await packagePnpmVersion()}"`);
   });
 
@@ -44,8 +51,11 @@ describe("mise toolchain activation", () => {
       .trim()
       .split("\n");
 
-    expect(nodePath).toContain("/.local/share/mise/installs/node/26/bin/node");
-    expect(nodeVersion).toMatch(/^v26\./);
+    const pinnedNodeVersion = await miseNodeVersion();
+    expect(nodePath).toContain(
+      `/.local/share/mise/installs/node/${pinnedNodeVersion}/bin/node`,
+    );
+    expect(nodeVersion).toBe(`v${pinnedNodeVersion}`);
     const pinnedPnpmVersion = await packagePnpmVersion();
     expect(pnpmPath).toContain(
       `/.local/share/mise/installs/pnpm/${pinnedPnpmVersion}/pnpm`,
